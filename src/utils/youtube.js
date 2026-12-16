@@ -1,4 +1,4 @@
-const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY
+const API_KEY = process.env.YOUTUBE_API_KEY
 
 // "PT1H4M12S" -> "1:04:12"
 export function formatDuration(iso) {
@@ -12,7 +12,7 @@ export function formatDuration(iso) {
 // Returns { [videoId]: { title, thumbnail, duration, channelTitle, embeddable } }.
 // Deleted/private videos are simply absent from the result.
 export async function fetchYouTubeVideoDetails(videoIds) {
-  if (!API_KEY) throw new Error('Missing VITE_YOUTUBE_API_KEY')
+  if (!API_KEY) throw new Error('Missing YOUTUBE_API_KEY')
   const out = {}
   for (let i = 0; i < videoIds.length; i += 50) { // API limit: 50 IDs per request
     const ids = videoIds.slice(i, i + 50).join(',')

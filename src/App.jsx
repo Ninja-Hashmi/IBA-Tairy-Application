@@ -14,8 +14,8 @@ export default function App() {
   const { state } = useCourse()
   const location = useLocation()
   const reduceMotion = useReducedMotion()
-  const youtubeErrorMessage = state.error === 'Missing VITE_YOUTUBE_API_KEY'
-    ? 'YouTube API key is missing. Add VITE_YOUTUBE_API_KEY to .env.local and restart the dev server.'
+  const youtubeErrorMessage = state.error === 'Missing YOUTUBE_API_KEY'
+    ? 'YouTube API key is missing. Add YOUTUBE_API_KEY to .env.local and restart the dev server.'
     : state.error?.startsWith('YouTube API error 403')
       ? 'YouTube rejected the API request (403). Check that YouTube Data API v3 is enabled, the key is valid, its HTTP referrer restrictions allow this site, and quota is available.'
       : state.error?.startsWith('YouTube API error 400') || state.error?.startsWith('YouTube API error 401')

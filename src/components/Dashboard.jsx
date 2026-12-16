@@ -8,6 +8,7 @@ export default function Dashboard() {
   const { lessons, state, progressOf } = useCourse()
   const total = progressOf()
   const last = lessons.find((l) => l.id === state.last)
+  const recent = state.history.map((id) => lessons.find((lesson) => lesson.id === id)).filter(Boolean)
   const next = last && !last.isCompleted ? last : lessons.find((l) => !l.isCompleted && !l.unavailable) ?? lessons[0]
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -25,7 +26,50 @@ export default function Dashboard() {
           <span className="text-sm text-slate-500">{total.done} of {total.total} lessons completed</span>
         </div>
         <ProgressBar pct={total.pct} />
-        {state.last && last && <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">Last watched: <Link className="font-medium text-indigo-600 underline dark:text-violet-400" to={`/lesson/${last.id}`}>{last.title}</Link></p>}
+      </section>
+
+      <section aria-labelledby="recently-watched-title" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="recently-watched-title" className="font-serif text-xl font-semibold">Last Watched Videos</h2>
+          {recent.length > 0 && <span className="text-xs text-slate-500">Most recent first</span>}
+        </div>
+        {recent.length ? (
+          <div className="-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3">
+            {recent.map((lesson) => {
+              const chapter = CHAPTERS.find((item) => item.id === lesson.chapter)
+              return (
+                <Link
+                  key={lesson.id}
+                  to={`/lesson/${lesson.id}`}
+                  aria-label={`Resume ${lesson.title}`}
+                  className="group w-56 shrink-0 snap-start rounded-xl focus-visible:outline-2 focus-visible:outline-indigo-500 sm:w-60"
+                >
+                  <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-200 dark:bg-slate-800">
+                    <img
+                      src={lesson.thumbnail || `https://i.ytimg.com/vi/${lesson.id}/mqdefault.jpg`}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                    <span className="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition-all duration-200 group-hover:bg-black/25 group-hover:opacity-100">
+                      <span className="grid size-10 place-items-center rounded-full bg-black/65"><Play size={18} fill="currentColor" /></span>
+                    </span>
+                    {lesson.duration !== '--:--' && (
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{lesson.duration}</span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 group-hover:text-indigo-600 dark:group-hover:text-violet-300">{lesson.title}</h3>
+                  <p className="mt-1 truncate text-xs text-slate-500">{chapter?.short} · {lesson.section}</p>
+                </Link>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="card py-6 text-center">
+            <p className="text-sm text-slate-500">Videos you open will appear here so you can pick up where you left off.</p>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">

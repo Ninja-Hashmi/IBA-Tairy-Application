@@ -8,12 +8,24 @@ export const useCourse = () => useContext(Ctx)
 
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback } catch { return fallback } }
 const videoIds = COURSE.map((video) => video.id)
-const init = () => ({
-  details: readYouTubeVideoCache(videoIds, read('mcb:details', {})).details,
-  status: 'loading', error: null, // loading | ready | refreshing | error
-  completed: read('mcb:completed', {}), notes: read('mcb:notes', {}),
-  theme: read('mcb:theme', 'dark'), last: read('mcb:last', null),
-})
+const readWatchHistory = () => {
+  const saved = read('mcb:last', null)
+  if (typeof saved === 'string') return { last: saved, history: [saved] }
+
+  const history = Array.isArray(saved?.history) ? saved.history.filter((id) => typeof id === 'string') : []
+  const last = typeof saved?.last === 'string' ? saved.last : history[0] ?? null
+  return { last, history: last ? [last, ...history.filter((id) => id !== last)] : history }
+}
+
+const init = () => {
+  const watchHistory = readWatchHistory()
+  return {
+    details: readYouTubeVideoCache(videoIds, read('mcb:details', {})).details,
+    status: 'loading', error: null, // loading | ready | refreshing | error
+    completed: read('mcb:completed', {}), notes: read('mcb:notes', {}),
+    theme: read('mcb:theme', 'dark'), ...watchHistory,
+  }
+}
 
 function reducer(s, a) {
   switch (a.type) {
@@ -28,7 +40,7 @@ function reducer(s, a) {
       return { ...s, notes }
     }
     case 'THEME': return { ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }
-    case 'LAST': return { ...s, last: a.id }
+    case 'LAST': return { ...s, last: a.id, history: [a.id, ...s.history.filter((id) => id !== a.id)] }
     default: return s
   }
 }
@@ -73,7 +85,7 @@ export function CourseProvider({ children }) {
   // Persist to localStorage.
   useEffect(() => { localStorage.setItem('mcb:completed', JSON.stringify(state.completed)) }, [state.completed])
   useEffect(() => { localStorage.setItem('mcb:notes', JSON.stringify(state.notes)) }, [state.notes])
-  useEffect(() => { localStorage.setItem('mcb:last', JSON.stringify(state.last)) }, [state.last])
+  useEffect(() => { localStorage.setItem('mcb:last', JSON.stringify({ last: state.last, history: state.history })) }, [state.last, state.history])
   useEffect(() => {
     localStorage.setItem('mcb:theme', JSON.stringify(state.theme))
     document.documentElement.classList.toggle('dark', state.theme === 'dark')
