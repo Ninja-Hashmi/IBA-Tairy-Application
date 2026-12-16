@@ -1,11 +1,61 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import YouTube from 'react-youtube'
 import { motion } from 'framer-motion'
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, NotebookPen, Save } from 'lucide-react'
 import { CHAPTERS } from '../data/courseStructure'
 import { useCourse } from '../context/CourseContext'
 import ProgressBar from './ProgressBar'
+
+function LessonNotes({ id, savedNote, dispatch }) {
+  const [draft, setDraft] = useState(savedNote)
+  const [feedback, setFeedback] = useState('')
+  const [feedbackType, setFeedbackType] = useState('status')
+
+  const saveNote = () => {
+    const text = draft.trim()
+    if (!text) {
+      setFeedback('Write a note before saving.')
+      setFeedbackType('error')
+      return
+    }
+
+    dispatch({ type: 'SAVE_NOTE', id, text })
+    setDraft(text)
+    setFeedback('Note saved.')
+    setFeedbackType('status')
+  }
+
+  return (
+    <section className="card mt-6">
+      <h2 className="mb-2 flex items-center gap-2 font-semibold"><NotebookPen size={18} />Personal notes</h2>
+      <form onSubmit={(event) => { event.preventDefault(); saveNote() }}>
+        <textarea
+          aria-label="Personal notes"
+          rows={6}
+          value={draft}
+          onChange={(event) => { setDraft(event.target.value); setFeedback('') }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              saveNote()
+            }
+          }}
+          placeholder="Write formulas, key steps, or questions. Press Enter or click Save."
+          className="w-full resize-y rounded-xl border border-slate-200 bg-transparent p-3 outline-none focus:border-indigo-500 dark:border-slate-700"
+        />
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p aria-live="polite" className={`min-h-5 text-sm ${feedbackType === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+            {feedback}
+          </p>
+          <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-500">
+            <Save size={16} />Save
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
 
 export default function LessonView() {
   const { id } = useParams()
@@ -53,12 +103,7 @@ export default function LessonView() {
         </div>
       </div>
 
-      <section className="card mt-6">
-        <h2 className="mb-2 flex items-center gap-2 font-semibold"><NotebookPen size={18} />Personal notes</h2>
-        <textarea aria-label="Personal notes" rows={6} value={lesson.notes} onChange={(e) => dispatch({ type: 'NOTE', id, text: e.target.value })}
-          placeholder="Write formulas, key steps, or questions. Notes save automatically."
-          className="w-full resize-y rounded-xl border border-slate-200 bg-transparent p-3 outline-none focus:border-indigo-500 dark:border-slate-700" />
-      </section>
+      <LessonNotes key={id} id={id} savedNote={lesson.notes} dispatch={dispatch} />
 
       <div className="mt-6 flex justify-between">
         {prev ? <Link to={`/lesson/${prev.id}`} className="nav-btn"><ChevronLeft size={16} />Previous</Link> : <span />}

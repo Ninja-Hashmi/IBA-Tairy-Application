@@ -5,6 +5,8 @@ import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
 import LessonView from './components/LessonView'
+import NotesPage from './components/NotesPage'
+import PastPapersPage from './components/PastPapersPage'
 import { useCourse } from './context/CourseContext'
 
 export default function App() {
@@ -32,7 +34,7 @@ export default function App() {
         <main className="min-w-0 flex-1 p-4 sm:p-8">
           {state.status === 'error' && (
             <p role="alert" className="mx-auto mb-4 max-w-4xl rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
-              {youtubeErrorMessage} Placeholder titles are shown until video details load.
+              {youtubeErrorMessage} {Object.keys(state.details).length > 0 ? 'Previously cached video information is shown where available.' : 'Placeholder titles are shown until video details load.'}
             </p>
           )}
           <AnimatePresence mode="wait" initial={false}>
@@ -47,6 +49,8 @@ export default function App() {
               <Routes location={location}>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/lesson/:id" element={<LessonView />} />
+                <Route path="/notes" element={<NotesPage />} />
+                <Route path="/past-papers" element={<PastPapersPage />} />
               </Routes>
             </motion.div>
           </AnimatePresence>

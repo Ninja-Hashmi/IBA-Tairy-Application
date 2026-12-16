@@ -1,23 +1,32 @@
-import { createContext, useContext, useEffect, useMemo, useReducer } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react'
 import { COURSE } from '../data/courseStructure'
 import { fetchYouTubeVideoDetails } from '../utils/youtube'
+import { readYouTubeVideoCache, writeYouTubeVideoCache } from '../utils/youtubeCache'
 
 const Ctx = createContext(null)
 export const useCourse = () => useContext(Ctx)
 
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback } catch { return fallback } }
+const videoIds = COURSE.map((video) => video.id)
 const init = () => ({
-  details: read('mcb:details', {}), status: 'loading', error: null, // loading | ready | error
+  details: readYouTubeVideoCache(videoIds, read('mcb:details', {})).details,
+  status: 'loading', error: null, // loading | ready | refreshing | error
   completed: read('mcb:completed', {}), notes: read('mcb:notes', {}),
   theme: read('mcb:theme', 'dark'), last: read('mcb:last', null),
 })
 
 function reducer(s, a) {
   switch (a.type) {
-    case 'DETAILS': return { ...s, details: a.details, status: 'ready' }
+    case 'FETCH_START': return { ...s, status: a.status, error: null }
+    case 'DETAILS': return { ...s, details: a.details, status: 'ready', error: null }
     case 'ERROR': return { ...s, status: 'error', error: a.error }
     case 'TOGGLE': return { ...s, completed: { ...s.completed, [a.id]: a.value ?? !s.completed[a.id] } }
-    case 'NOTE': return { ...s, notes: { ...s.notes, [a.id]: a.text } }
+    case 'SAVE_NOTE': return { ...s, notes: { ...s.notes, [a.id]: a.text } }
+    case 'DELETE_NOTE': {
+      const notes = { ...s.notes }
+      delete notes[a.id]
+      return { ...s, notes }
+    }
     case 'THEME': return { ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }
     case 'LAST': return { ...s, last: a.id }
     default: return s
@@ -26,21 +35,42 @@ function reducer(s, a) {
 
 export function CourseProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, init)
+  const fetchInProgress = useRef(false)
 
-  // Fetch once on load; skip the network if every video is already cached.
-  useEffect(() => {
-    const ids = COURSE.map((v) => v.id)
-    if (ids.every((id) => state.details[id])) return dispatch({ type: 'DETAILS', details: state.details })
-    fetchYouTubeVideoDetails(ids)
-      .then((details) => dispatch({ type: 'DETAILS', details }))
-      .catch((error) => dispatch({
+  const refreshDetails = useCallback(async (force = false) => {
+    if (fetchInProgress.current) return
+    fetchInProgress.current = true
+
+    const cache = readYouTubeVideoCache(videoIds, read('mcb:details', {}))
+    const idsToFetch = force ? videoIds : cache.staleIds
+    if (idsToFetch.length === 0) {
+      dispatch({ type: 'DETAILS', details: cache.details })
+      fetchInProgress.current = false
+      return
+    }
+
+    dispatch({ type: 'FETCH_START', status: force ? 'refreshing' : 'loading' })
+    try {
+      const fetchedDetails = await fetchYouTubeVideoDetails(idsToFetch)
+      writeYouTubeVideoCache(idsToFetch, fetchedDetails)
+      const details = { ...cache.details }
+      idsToFetch.forEach((id) => { delete details[id] })
+      dispatch({ type: 'DETAILS', details: { ...details, ...fetchedDetails } })
+    } catch (error) {
+      dispatch({
         type: 'ERROR',
         error: error instanceof Error ? error.message : 'Unknown YouTube API error',
-      }))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+      })
+    } finally {
+      fetchInProgress.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshDetails()
+  }, [refreshDetails])
 
   // Persist to localStorage.
-  useEffect(() => { localStorage.setItem('mcb:details', JSON.stringify(state.details)) }, [state.details])
   useEffect(() => { localStorage.setItem('mcb:completed', JSON.stringify(state.completed)) }, [state.completed])
   useEffect(() => { localStorage.setItem('mcb:notes', JSON.stringify(state.notes)) }, [state.notes])
   useEffect(() => { localStorage.setItem('mcb:last', JSON.stringify(state.last)) }, [state.last])
@@ -65,5 +95,5 @@ export function CourseProvider({ children }) {
     return { done, total: list.length, pct: Math.round((done / list.length) * 100) }
   }
 
-  return <Ctx.Provider value={{ state, dispatch, lessons, progressOf }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ state, dispatch, lessons, progressOf, refreshDetails }}>{children}</Ctx.Provider>
 }
