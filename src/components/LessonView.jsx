@@ -23,7 +23,7 @@ export default function LessonView() {
   const blocked = lesson.unavailable || !lesson.embeddable
 
   return (
-    <motion.article key={id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl">
+    <motion.article key={id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }} className="mx-auto max-w-4xl">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500">{chapter.title} &gt; {lesson.section} &gt; {lesson.title}</nav>
       <h1 className="mb-4 font-serif text-3xl font-semibold">{lesson.title}</h1>
 
