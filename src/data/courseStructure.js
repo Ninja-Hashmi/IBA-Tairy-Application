@@ -19,7 +19,7 @@ import {
 export const DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced']
 
 const topicDefinitions = [
-  { id: 'foundations', title: 'Foundation & Number Systems', short: 'Foundations', difficulty: 'Beginner', urls: firstTopic },
+  { id: 'foundations', title: 'English Grammar Topics', short: 'English Grammar', difficulty: 'Beginner', urls: firstTopic },
   { id: 'basic-maths', title: 'Basic Mathematics', short: 'Basics', difficulty: 'Beginner', urls: basicMaths },
   { id: 'fractions', title: 'Fractions', short: 'Fractions', difficulty: 'Beginner', urls: fraction },
   { id: 'percentages', title: 'Percentages', short: 'Percentages', difficulty: 'Beginner', urls: percentages },
