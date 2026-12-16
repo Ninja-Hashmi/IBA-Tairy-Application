@@ -7,7 +7,7 @@ export const useCourse = () => useContext(Ctx)
 
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback } catch { return fallback } }
 const init = () => ({
-  details: read('mcb:details', {}), status: 'loading', // loading | ready | error
+  details: read('mcb:details', {}), status: 'loading', error: null, // loading | ready | error
   completed: read('mcb:completed', {}), notes: read('mcb:notes', {}),
   theme: read('mcb:theme', 'dark'), last: read('mcb:last', null),
 })
@@ -15,7 +15,7 @@ const init = () => ({
 function reducer(s, a) {
   switch (a.type) {
     case 'DETAILS': return { ...s, details: a.details, status: 'ready' }
-    case 'ERROR': return { ...s, status: 'error' }
+    case 'ERROR': return { ...s, status: 'error', error: a.error }
     case 'TOGGLE': return { ...s, completed: { ...s.completed, [a.id]: a.value ?? !s.completed[a.id] } }
     case 'NOTE': return { ...s, notes: { ...s.notes, [a.id]: a.text } }
     case 'THEME': return { ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }
@@ -33,7 +33,10 @@ export function CourseProvider({ children }) {
     if (ids.every((id) => state.details[id])) return dispatch({ type: 'DETAILS', details: state.details })
     fetchYouTubeVideoDetails(ids)
       .then((details) => dispatch({ type: 'DETAILS', details }))
-      .catch(() => dispatch({ type: 'ERROR' }))
+      .catch((error) => dispatch({
+        type: 'ERROR',
+        error: error instanceof Error ? error.message : 'Unknown YouTube API error',
+      }))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist to localStorage.

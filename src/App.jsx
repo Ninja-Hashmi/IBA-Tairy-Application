@@ -12,6 +12,13 @@ export default function App() {
   const { state } = useCourse()
   const location = useLocation()
   const reduceMotion = useReducedMotion()
+  const youtubeErrorMessage = state.error === 'Missing VITE_YOUTUBE_API_KEY'
+    ? 'YouTube API key is missing. Add VITE_YOUTUBE_API_KEY to .env.local and restart the dev server.'
+    : state.error?.startsWith('YouTube API error 403')
+      ? 'YouTube rejected the API request (403). Check that YouTube Data API v3 is enabled, the key is valid, its HTTP referrer restrictions allow this site, and quota is available.'
+      : state.error?.startsWith('YouTube API error 400') || state.error?.startsWith('YouTube API error 401')
+        ? 'YouTube rejected the API key or request. Verify the key in .env.local, then restart the dev server.'
+        : 'Could not reach the YouTube API. Check your internet connection and browser network restrictions, then reload.'
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
@@ -25,7 +32,7 @@ export default function App() {
         <main className="min-w-0 flex-1 p-4 sm:p-8">
           {state.status === 'error' && (
             <p role="alert" className="mx-auto mb-4 max-w-4xl rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
-              Could not load video details from YouTube, so placeholder titles are shown. Check VITE_YOUTUBE_API_KEY in .env.local and restart the dev server.
+              {youtubeErrorMessage} Placeholder titles are shown until video details load.
             </p>
           )}
           <AnimatePresence mode="wait" initial={false}>
