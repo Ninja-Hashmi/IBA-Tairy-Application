@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import { useCourseMeta } from './context/CourseContext'
@@ -54,6 +55,7 @@ export default function App() {
           </div>
         </main>
       </div>
+      <Analytics />
     </div>
   )
 }
