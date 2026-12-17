@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import YouTube from 'react-youtube'
-import { motion } from 'framer-motion'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, NotebookPen, Save } from 'lucide-react'
 import { CHAPTERS } from '../data/courseStructure'
-import { useCourse } from '../context/CourseContext'
+import { useCourseActions, useCourseLessons, useCourseProgress, useCourseState } from '../context/CourseContext'
 import ProgressBar from './ProgressBar'
 
 function LessonNotes({ id, savedNote, dispatch }) {
@@ -59,7 +58,10 @@ function LessonNotes({ id, savedNote, dispatch }) {
 
 export default function LessonView() {
   const { id } = useParams()
-  const { lessons, state, dispatch, progressOf } = useCourse()
+  const lessons = useCourseLessons()
+  const state = useCourseState()
+  const { dispatch, ensureDetails } = useCourseActions()
+  const progressOf = useCourseProgress()
   const i = lessons.findIndex((l) => l.id === id)
   const lesson = lessons[i]
   const playerRef = useRef(null)
@@ -80,7 +82,12 @@ export default function LessonView() {
     }
   }, [dispatch, id])
 
-  useEffect(() => { if (lesson) { dispatch({ type: 'LAST', id }); window.scrollTo(0, 0) } }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!lesson) return
+    dispatch({ type: 'LAST', id })
+    window.scrollTo(0, 0)
+    ensureDetails([id])
+  }, [id, ensureDetails]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     playerRef.current = null
@@ -104,7 +111,7 @@ export default function LessonView() {
   const blocked = lesson.unavailable || !lesson.embeddable
 
   return (
-    <motion.article key={id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }} className="mx-auto max-w-4xl">
+    <article key={id} className="lesson-enter mx-auto max-w-4xl">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500">{chapter.title} &gt; {lesson.section} &gt; {lesson.title}</nav>
       <h1 className="mb-4 font-serif text-3xl font-semibold">{lesson.title}</h1>
 
@@ -130,10 +137,10 @@ export default function LessonView() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <motion.button whileTap={{ scale: 0.95 }} aria-pressed={lesson.isCompleted} onClick={() => dispatch({ type: 'TOGGLE', id })}
+        <button aria-pressed={lesson.isCompleted} onClick={() => dispatch({ type: 'TOGGLE', id })}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-indigo-500 ${lesson.isCompleted ? 'bg-emerald-600' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
           <Check size={16} />{lesson.isCompleted ? 'Completed' : 'Mark as Completed'}
-        </motion.button>
+        </button>
         <div className="min-w-48 flex-1">
           <p className="mb-1 text-xs text-slate-500">{chapter.short}: {cp.done} of {cp.total} done</p>
           <ProgressBar pct={cp.pct} />
@@ -146,6 +153,6 @@ export default function LessonView() {
         {prev ? <Link to={`/lesson/${prev.id}`} className="nav-btn"><ChevronLeft size={16} />Previous</Link> : <span />}
         {next ? <Link to={`/lesson/${next.id}`} className="nav-btn">Next<ChevronRight size={16} /></Link> : <span />}
       </div>
-    </motion.article>
+    </article>
   )
 }

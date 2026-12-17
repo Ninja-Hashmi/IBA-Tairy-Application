@@ -4,10 +4,21 @@ import { fetchYouTubeVideoDetails } from '../utils/youtube'
 import { readYouTubeVideoCache, writeYouTubeVideoCache } from '../utils/youtubeCache'
 
 const Ctx = createContext(null)
+const StateCtx = createContext(null)
+const LessonsCtx = createContext(null)
+const ActionsCtx = createContext(null)
+const ProgressCtx = createContext(null)
+const MetaCtx = createContext(null)
+const ThemeCtx = createContext(null)
 export const useCourse = () => useContext(Ctx)
+export const useCourseState = () => useContext(StateCtx)
+export const useCourseLessons = () => useContext(LessonsCtx)
+export const useCourseActions = () => useContext(ActionsCtx)
+export const useCourseProgress = () => useContext(ProgressCtx)
+export const useCourseMeta = () => useContext(MetaCtx)
+export const useCourseTheme = () => useContext(ThemeCtx)
 
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback } catch { return fallback } }
-const videoIds = COURSE.map((video) => video.id)
 const readWatchHistory = () => {
   const saved = read('mcb:last', null)
   const savedHistory = typeof saved === 'string' ? [saved] : Array.isArray(saved?.history) ? saved.history : []
@@ -31,8 +42,9 @@ const readWatchHistory = () => {
 const init = () => {
   const watchHistory = readWatchHistory()
   return {
-    details: readYouTubeVideoCache(videoIds, read('mcb:details', {})).details,
-    status: 'loading', error: null, // loading | ready | refreshing | error
+    details: {},
+    metadataResolved: [],
+    status: 'ready', error: null, // ready | refreshing | error
     completed: read('mcb:completed', {}), notes: read('mcb:notes', {}),
     theme: read('mcb:theme', 'dark'), ...watchHistory,
   }
@@ -41,7 +53,14 @@ const init = () => {
 function reducer(s, a) {
   switch (a.type) {
     case 'FETCH_START': return { ...s, status: a.status, error: null }
-    case 'DETAILS': return { ...s, details: a.details, status: 'ready', error: null }
+    case 'DETAILS': return {
+      ...s,
+      details: { ...s.details, ...a.details },
+      metadataResolved: [...new Set([...s.metadataResolved, ...a.ids])],
+      status: s.status === 'refreshing' ? 'refreshing' : 'ready',
+      error: null,
+    }
+    case 'FETCH_FINISH': return { ...s, status: 'ready' }
     case 'ERROR': return { ...s, status: 'error', error: a.error }
     case 'TOGGLE': return { ...s, completed: { ...s.completed, [a.id]: a.value ?? !s.completed[a.id] } }
     case 'SAVE_NOTE': return { ...s, notes: { ...s.notes, [a.id]: a.text } }
@@ -76,40 +95,85 @@ function reducer(s, a) {
 
 export function CourseProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, init)
-  const fetchInProgress = useRef(false)
+  const requestedIds = useRef(new Set())
+  const inFlight = useRef(new Map())
+  const retryAfter = useRef(new Map())
+  const requestQueue = useRef([])
+  const activeRequests = useRef(0)
+  const flushTimer = useRef(null)
 
-  const refreshDetails = useCallback(async (force = false) => {
-    if (fetchInProgress.current) return
-    fetchInProgress.current = true
-
-    const cache = readYouTubeVideoCache(videoIds, read('mcb:details', {}))
-    const idsToFetch = force ? videoIds : cache.staleIds
-    if (idsToFetch.length === 0) {
-      dispatch({ type: 'DETAILS', details: cache.details })
-      fetchInProgress.current = false
-      return
-    }
-
-    dispatch({ type: 'FETCH_START', status: force ? 'refreshing' : 'loading' })
-    try {
-      const fetchedDetails = await fetchYouTubeVideoDetails(idsToFetch)
-      writeYouTubeVideoCache(idsToFetch, fetchedDetails)
-      const details = { ...cache.details }
-      idsToFetch.forEach((id) => { delete details[id] })
-      dispatch({ type: 'DETAILS', details: { ...details, ...fetchedDetails } })
-    } catch (error) {
-      dispatch({
-        type: 'ERROR',
-        error: error instanceof Error ? error.message : 'Unknown YouTube API error',
-      })
-    } finally {
-      fetchInProgress.current = false
+  const flushQueue = useCallback(() => {
+    flushTimer.current = null
+    while (activeRequests.current < 2 && requestQueue.current.length) {
+      const batch = requestQueue.current.splice(0, 50)
+      activeRequests.current += 1
+      fetchYouTubeVideoDetails(batch.map((request) => request.id))
+        .then(async (details) => {
+          await writeYouTubeVideoCache(batch.map((request) => request.id), details)
+          dispatch({ type: 'DETAILS', details, ids: batch.map((request) => request.id) })
+          batch.forEach((request) => {
+            retryAfter.current.delete(request.id)
+            request.resolve(details[request.id])
+          })
+        })
+        .catch((error) => {
+          batch.forEach((request) => retryAfter.current.set(request.id, Date.now() + 60_000))
+          dispatch({
+            type: 'ERROR',
+            error: error instanceof Error ? error.message : 'Unknown YouTube API error',
+          })
+          batch.forEach((request) => request.reject(error))
+        })
+        .finally(() => {
+          batch.forEach((request) => inFlight.current.delete(request.id))
+          activeRequests.current -= 1
+          flushQueue()
+        })
     }
   }, [])
 
-  useEffect(() => {
-    refreshDetails()
-  }, [refreshDetails])
+  const queueRequest = useCallback((id, force = false) => {
+    if (inFlight.current.has(id)) return inFlight.current.get(id)
+    if (!force && (retryAfter.current.get(id) ?? 0) > Date.now()) return Promise.resolve()
+    const promise = new Promise((resolve, reject) => {
+      requestQueue.current.push({ id, resolve, reject })
+    })
+    inFlight.current.set(id, promise)
+    if (!flushTimer.current) flushTimer.current = window.setTimeout(flushQueue, 40)
+    return promise
+  }, [flushQueue])
+
+  const ensureDetails = useCallback(async (ids) => {
+    const uniqueIds = [...new Set(ids.filter((id) => typeof id === 'string'))]
+    uniqueIds.forEach((id) => requestedIds.current.add(id))
+    if (!uniqueIds.length) return
+
+    try {
+      const cache = await readYouTubeVideoCache(uniqueIds)
+      if (Object.keys(cache.details).length || cache.resolvedIds.length) {
+        dispatch({ type: 'DETAILS', details: cache.details, ids: cache.resolvedIds })
+      }
+      await Promise.all(cache.staleIds.map(queueRequest))
+    } catch (error) {
+      dispatch({
+        type: 'ERROR',
+        error: error instanceof Error ? error.message : 'Unable to read video metadata cache',
+      })
+    }
+  }, [queueRequest])
+
+  const refreshDetails = useCallback(async () => {
+    const ids = [...requestedIds.current]
+    if (!ids.length) return
+    dispatch({ type: 'FETCH_START', status: 'refreshing' })
+    try {
+      await Promise.all(ids.map((id) => queueRequest(id, true)))
+    } catch {
+      // The queue reports the specific API failure through the shared course state.
+    } finally {
+      dispatch({ type: 'FETCH_FINISH' })
+    }
+  }, [queueRequest])
 
   // Persist to localStorage.
   useEffect(() => { localStorage.setItem('mcb:completed', JSON.stringify(state.completed)) }, [state.completed])
@@ -125,16 +189,38 @@ export function CourseProvider({ children }) {
     const d = state.details[v.id]
     return {
       ...v, title: d?.title ?? v.fallbackTitle, thumbnail: d?.thumbnail, duration: d?.duration ?? '--:--',
-      embeddable: d?.embeddable ?? true, unavailable: state.status === 'ready' && !d,
+      embeddable: d?.embeddable ?? true, unavailable: state.metadataResolved.includes(v.id) && !d,
       isCompleted: !!state.completed[v.id], notes: state.notes[v.id] ?? '',
     }
-  }), [state])
+  }), [state.details, state.metadataResolved, state.completed, state.notes])
 
-  const progressOf = (chapterId) => {
+  const progressOf = useCallback((chapterId) => {
     const list = chapterId ? lessons.filter((l) => l.chapter === chapterId) : lessons
     const done = list.filter((l) => l.isCompleted).length
     return { done, total: list.length, pct: Math.round((done / list.length) * 100) }
-  }
+  }, [lessons])
 
-  return <Ctx.Provider value={{ state, dispatch, lessons, progressOf, refreshDetails }}>{children}</Ctx.Provider>
+  const value = useMemo(() => ({ state, dispatch, lessons, progressOf, ensureDetails, refreshDetails }), [state, lessons, progressOf, ensureDetails, refreshDetails])
+  const actions = useMemo(() => ({ dispatch, ensureDetails, refreshDetails }), [ensureDetails, refreshDetails])
+  const metadataStatus = useMemo(() => ({
+    status: state.status,
+    error: state.error,
+    hasVideoDetails: Object.keys(state.details).length > 0,
+  }), [state.status, state.error, state.details])
+
+  return (
+    <Ctx.Provider value={value}>
+      <ActionsCtx.Provider value={actions}>
+        <ProgressCtx.Provider value={progressOf}>
+          <LessonsCtx.Provider value={lessons}>
+            <MetaCtx.Provider value={metadataStatus}>
+              <ThemeCtx.Provider value={state.theme}>
+                <StateCtx.Provider value={state}>{children}</StateCtx.Provider>
+              </ThemeCtx.Provider>
+            </MetaCtx.Provider>
+          </LessonsCtx.Provider>
+        </ProgressCtx.Provider>
+      </ActionsCtx.Provider>
+    </Ctx.Provider>
+  )
 }

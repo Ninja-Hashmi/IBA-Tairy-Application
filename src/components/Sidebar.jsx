@@ -1,14 +1,25 @@
 import { useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, ChevronDown, Circle } from 'lucide-react'
 import { CHAPTERS } from '../data/courseStructure'
-import { useCourse } from '../context/CourseContext'
+import { useCourseLessons } from '../context/CourseContext'
+import useVideoMetadata from '../hooks/useVideoMetadata'
 
 // Chapter -> section -> lesson tree. Collapsible; drawer on mobile.
+function LessonSidebarLink({ lesson, onClose }) {
+  const ref = useVideoMetadata(lesson.id)
+  return (
+    <NavLink ref={ref} to={`/lesson/${lesson.id}`} onClick={onClose}
+      className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-violet-300' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+      {lesson.isCompleted ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" /> : <Circle size={16} className="mt-0.5 shrink-0 text-slate-400" />}
+      <span>{lesson.title}</span>
+    </NavLink>
+  )
+}
+
 export default function Sidebar({ open, onClose }) {
-  const { lessons, state } = useCourse()
-  const [closed, setClosed] = useState({})
+  const lessons = useCourseLessons()
+  const [closed, setClosed] = useState(() => Object.fromEntries(CHAPTERS.slice(1).map((chapter) => [chapter.id, true])))
   const [sidebarWidth, setSidebarWidth] = useState(288)
   const resizeStart = useRef(null)
 
@@ -58,19 +69,13 @@ export default function Sidebar({ open, onClose }) {
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
                       {chapter.title}<ChevronDown size={16} className={`shrink-0 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
                     </button>
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden pl-2">
-                          {chapterLessons.map((lesson) => (
-                            <NavLink key={lesson.id} to={`/lesson/${lesson.id}`} onClick={onClose}
-                              className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-violet-300' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-                              {lesson.isCompleted ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" /> : <Circle size={16} className="mt-0.5 shrink-0 text-slate-400" />}
-                              {state.status === 'loading' ? <span className="mt-1 h-3.5 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /> : <span>{lesson.title}</span>}
-                            </NavLink>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {isOpen && (
+                      <div className="sidebar-content-enter overflow-hidden pl-2">
+                        {chapterLessons.map((lesson) => (
+                          <LessonSidebarLink key={lesson.id} lesson={lesson} onClose={onClose} />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )
               })}

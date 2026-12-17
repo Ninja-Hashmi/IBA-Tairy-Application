@@ -1,10 +1,10 @@
 import { CHAPTERS } from '../data/courseStructure'
-import { useCourse } from '../context/CourseContext'
+import { useCourseProgress } from '../context/CourseContext'
 import LessonCatalog from './LessonCatalog'
 import ProgressBar from './ProgressBar'
 
 export default function VideoCoursesPage() {
-  const { progressOf } = useCourse()
+  const progressOf = useCourseProgress()
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">

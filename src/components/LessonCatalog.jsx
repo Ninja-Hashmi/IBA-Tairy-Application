@@ -2,10 +2,47 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Search } from 'lucide-react'
 import { CHAPTERS, DIFFICULTIES } from '../data/courseStructure'
-import { useCourse } from '../context/CourseContext'
+import { useCourseLessons } from '../context/CourseContext'
+import useVideoMetadata from '../hooks/useVideoMetadata'
+
+function LessonCard({ lesson, chapter }) {
+  const ref = useVideoMetadata(lesson.id)
+  return (
+    <Link
+      ref={ref}
+      to={`/lesson/${lesson.id}`}
+      className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+    >
+      <div className="relative aspect-video overflow-hidden bg-slate-200 dark:bg-slate-800">
+        <img
+          src={lesson.thumbnail || `https://i.ytimg.com/vi/${lesson.id}/mqdefault.jpg`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width="320"
+          height="180"
+          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+        />
+        {lesson.duration !== '--:--' && (
+          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{lesson.duration}</span>
+        )}
+        {lesson.isCompleted && (
+          <span className="absolute left-2 top-2 rounded-full bg-emerald-600 p-1 text-white" aria-label="Completed">
+            <CheckCircle2 size={15} />
+          </span>
+        )}
+      </div>
+      <div className="p-3">
+        <h2 className="line-clamp-2 text-sm font-semibold leading-5 group-hover:text-indigo-600 dark:group-hover:text-violet-300">{lesson.title}</h2>
+        <p className="mt-1 truncate text-xs text-slate-500">{chapter?.title}</p>
+        <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{lesson.difficulty}</span>
+      </div>
+    </Link>
+  )
+}
 
 export default function LessonCatalog({ chapterFilter = false, groupByChapter = false, title, description }) {
-  const { lessons } = useCourse()
+  const lessons = useCourseLessons()
   const [query, setQuery] = useState('')
   const [difficulty, setDifficulty] = useState('All')
   const [chapterId, setChapterId] = useState('All')
@@ -99,34 +136,7 @@ export default function LessonCatalog({ chapterFilter = false, groupByChapter = 
                     )}
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                       {chapterLessons.map((lesson) => (
-                        <Link
-                          key={lesson.id}
-                          to={`/lesson/${lesson.id}`}
-                          className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
-                        >
-                          <div className="relative aspect-video overflow-hidden bg-slate-200 dark:bg-slate-800">
-                            <img
-                              src={lesson.thumbnail || `https://i.ytimg.com/vi/${lesson.id}/mqdefault.jpg`}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                            />
-                            {lesson.duration !== '--:--' && (
-                              <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{lesson.duration}</span>
-                            )}
-                            {lesson.isCompleted && (
-                              <span className="absolute left-2 top-2 rounded-full bg-emerald-600 p-1 text-white" aria-label="Completed">
-                                <CheckCircle2 size={15} />
-                              </span>
-                            )}
-                          </div>
-                          <div className="p-3">
-                            <h4 className="line-clamp-2 text-sm font-semibold leading-5 group-hover:text-indigo-600 dark:group-hover:text-violet-300">{lesson.title}</h4>
-                            <p className="mt-1 truncate text-xs text-slate-500">{chapter?.title ?? CHAPTERS.find((item) => item.id === lesson.chapter)?.title}</p>
-                            <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{lesson.difficulty}</span>
-                          </div>
-                        </Link>
+                        <LessonCard key={lesson.id} lesson={lesson} chapter={chapter ?? CHAPTERS.find((item) => item.id === lesson.chapter)} />
                       ))}
                     </div>
                   </section>

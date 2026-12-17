@@ -1,5 +1,3 @@
-const API_KEY = process.env.YOUTUBE_API_KEY
-
 // "PT1H4M12S" -> "1:04:12"
 export function formatDuration(iso) {
   const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '')
@@ -9,24 +7,29 @@ export function formatDuration(iso) {
   return h ? `${h}:${p(min)}:${p(s)}` : `${min}:${p(s)}`
 }
 
-// Returns { [videoId]: { title, thumbnail, duration, channelTitle, embeddable } }.
-// Deleted/private videos are simply absent from the result.
+// Returns metadata only for public videos included in the server response.
 export async function fetchYouTubeVideoDetails(videoIds) {
-  if (!API_KEY) throw new Error('Missing YOUTUBE_API_KEY')
   const out = {}
-  for (let i = 0; i < videoIds.length; i += 50) { // API limit: 50 IDs per request
-    const ids = videoIds.slice(i, i + 50).join(',')
-    const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${API_KEY}`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`YouTube API error ${res.status}`)
-    const { items = [] } = await res.json()
-    for (const v of items) {
-      out[v.id] = {
-        title: v.snippet.title,
-        thumbnail: v.snippet.thumbnails?.high?.url,
-        duration: formatDuration(v.contentDetails.duration),
-        channelTitle: v.snippet.channelTitle,
-        embeddable: v.status?.embeddable !== false,
+  const ids = [...new Set(videoIds)]
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50)
+    const response = await fetch(`/api/youtube?ids=${encodeURIComponent(batch.join(','))}`)
+    if (!response.ok) {
+      let message = `YouTube API error ${response.status}`
+      try {
+        const body = await response.json()
+        if (typeof body.error === 'string') message = body.error
+      } catch {
+        // Keep the HTTP status when the proxy doesn't return JSON.
+      }
+      throw new Error(message)
+    }
+
+    const { videos = {} } = await response.json()
+    for (const [id, video] of Object.entries(videos)) {
+      out[id] = {
+        ...video,
+        duration: formatDuration(video.duration),
       }
     }
   }

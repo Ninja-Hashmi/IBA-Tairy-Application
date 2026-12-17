@@ -1,20 +1,23 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { LoaderCircle, Menu, Moon, NotebookPen, RefreshCw, Sun } from 'lucide-react'
-import monogram from '../assets/images/monogram.jpg'
-import { useCourse } from '../context/CourseContext'
+import monogram from '../assets/images/images.jpg'
+import { useCourseActions, useCourseMeta, useCourseProgress, useCourseTheme } from '../context/CourseContext'
 
 export default function Navbar({ onMenu }) {
-  const { state, dispatch, progressOf, refreshDetails } = useCourse()
+  const theme = useCourseTheme()
+  const { dispatch, refreshDetails } = useCourseActions()
+  const progressOf = useCourseProgress()
+  const { status } = useCourseMeta()
   const { pathname } = useLocation()
-  const isRefreshing = state.status === 'loading' || state.status === 'refreshing'
+  const isRefreshing = status === 'refreshing'
   const isLessonsActive = pathname === '/lessons' || pathname.startsWith('/lesson/')
   return (
     <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 shadow-md shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 dark:shadow-black/20 sm:h-14 sm:flex-nowrap sm:py-0">
       <div className="flex min-w-0 items-center gap-2">
         <button aria-label="Open chapter menu" onClick={onMenu} className="icon-btn lg:hidden"><Menu size={20} /></button>
-        <Link to="/" aria-label="Hadians Uni Prep Library home" className="flex items-center gap-2 whitespace-nowrap">
-          <img src={monogram} alt="Al Hadi Hostel Karachi monogram" className="size-10 shrink-0 rounded-lg bg-white object-contain shadow-sm" />
-          <span className="hidden max-w-48 text-sm font-semibold leading-tight sm:inline md:max-w-none md:font-serif md:text-base">Hadians Uni Prep Library</span>
+        <Link to="/" aria-label="Uni Prep_Lib home" className="flex items-center gap-2 whitespace-nowrap">
+          <img src={monogram} alt="Uni Prep_Lib monogram" className="size-10 shrink-0 rounded-lg bg-white object-contain shadow-sm" />
+          <span className="hidden max-w-48 text-sm font-semibold leading-tight sm:inline md:max-w-none md:font-serif md:text-base">Uni Prep_Lib</span>
         </Link>
       </div>
       <nav aria-label="Main navigation" className="order-3 -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto border-t border-slate-200 px-4 pt-2 dark:border-slate-800 sm:order-none sm:mx-0 sm:w-auto sm:border-0 sm:px-0 sm:pt-0">
@@ -37,7 +40,7 @@ export default function Navbar({ onMenu }) {
           aria-label="Refresh YouTube video information"
           title="Refresh video information"
           disabled={isRefreshing}
-          onClick={() => refreshDetails(true)}
+          onClick={refreshDetails}
           className="icon-btn disabled:cursor-wait disabled:opacity-60"
         >
           {isRefreshing ? <LoaderCircle size={20} className="animate-spin" /> : <RefreshCw size={18} />}
@@ -46,7 +49,7 @@ export default function Navbar({ onMenu }) {
           {progressOf().pct}% complete
         </span>
         <button aria-label="Toggle light or dark mode" onClick={() => dispatch({ type: 'THEME' })} className="icon-btn">
-          {state.theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         </button>
       </div>
     </header>

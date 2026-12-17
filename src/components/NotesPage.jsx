@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AlertTriangle, ArrowRight, NotebookPen, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CHAPTERS } from '../data/courseStructure'
-import { useCourse } from '../context/CourseContext'
+import { useCourseActions, useCourseLessons } from '../context/CourseContext'
 
 function DeleteNoteDialog({ title, onCancel, onConfirm }) {
   const cancelButtonRef = useRef(null)
@@ -79,7 +79,8 @@ function DeleteNoteDialog({ title, onCancel, onConfirm }) {
 }
 
 export default function NotesPage() {
-  const { lessons, dispatch } = useCourse()
+  const lessons = useCourseLessons()
+  const { dispatch } = useCourseActions()
   const [selectedNote, setSelectedNote] = useState(null)
   const savedNotes = lessons.filter((lesson) => lesson.notes.trim())
   const cancelDelete = () => setSelectedNote(null)
