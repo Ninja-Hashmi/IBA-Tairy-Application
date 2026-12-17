@@ -3,8 +3,10 @@ import LessonCatalog from './LessonCatalog'
 export default function LessonsPage() {
   return (
     <LessonCatalog
+      chapterFilter
+      groupByChapter
       title="Lessons"
-      description="Browse all lessons, search by topic, or filter by difficulty."
+      description="Browse lessons by chapter, search by topic, or filter by difficulty."
     />
   )
 }

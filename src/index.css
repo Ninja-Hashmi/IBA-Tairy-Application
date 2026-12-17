@@ -5,7 +5,11 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .icon-btn { @apply rounded-lg p-2 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-slate-800; }
 .nav-btn { @apply inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:border-slate-700 dark:hover:bg-slate-800; }
+.chapter-filter-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.chapter-filter-scroll::-webkit-scrollbar { display: none; }
 .card { @apply rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900; }
+button:not(:disabled), select, a[href], [role="button"], .card { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 .card, .nav-btn, .icon-btn, .nav-link {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }

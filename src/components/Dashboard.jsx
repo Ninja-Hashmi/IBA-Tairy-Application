@@ -2,24 +2,9 @@ import { BookOpen, GraduationCap, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CHAPTERS } from '../data/courseStructure'
 import { useCourseLessons, useCourseProgress, useCourseState } from '../context/CourseContext'
+import { formatWatchDate } from '../utils/watchHistory'
 import ProgressBar from './ProgressBar'
 import useVideoMetadata from '../hooks/useVideoMetadata'
-
-function formatWatchedDate(timestamp) {
-  if (!Number.isFinite(timestamp)) return 'Watch date unavailable'
-  const watchedAt = new Date(timestamp)
-  const today = new Date()
-  const watchedDay = new Date(watchedAt.getFullYear(), watchedAt.getMonth(), watchedAt.getDate())
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  const daysAgo = Math.floor((todayStart - watchedDay) / 86400000)
-  const relative = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : daysAgo > 1 ? `${daysAgo} days ago` : 'Just now'
-  const date = new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(watchedAt.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),
-  }).format(watchedAt)
-  return `Watched ${relative} · ${date}`
-}
 
 function RecentVideoCard({ entry, lesson }) {
   const ref = useVideoMetadata(lesson.id)
@@ -51,10 +36,10 @@ function RecentVideoCard({ entry, lesson }) {
           <span className="block h-full bg-red-600" style={{ width: `${entry.progress}%` }} />
         </span>
       </div>
-      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 group-hover:text-indigo-600 dark:group-hover:text-violet-300">{lesson.title}</h3>
-      <p className="mt-1 truncate text-xs text-slate-500">{chapter?.short} · {lesson.section}</p>
-      <p className="mt-1 text-[11px] text-slate-500">{formatWatchedDate(entry.watchedAt)}</p>
-      <p className="text-[11px] text-slate-500">{entry.progress > 0 ? `Progress: ${entry.progress}%` : 'Watch progress unavailable'}</p>
+      <h3 className="mt-2 line-clamp-2 text-base font-semibold leading-5 text-blue-700 group-hover:text-blue-600 dark:text-blue-300 dark:group-hover:text-blue-200">{lesson.title}</h3>
+      <p className="mt-1 truncate text-sm font-medium text-slate-700 dark:text-white">{chapter?.short} · {lesson.section}</p>
+      <p className="mt-1 text-sm font-semibold text-slate-700 dark:text-white">Watched {formatWatchDate(entry.watchedAt)}</p>
+      <p className="text-sm font-semibold text-slate-700 dark:text-white">{entry.progress > 0 ? `Progress: ${entry.progress}%` : 'Watch progress unavailable'}</p>
     </Link>
   )
 }
@@ -100,8 +85,8 @@ export default function Dashboard() {
 
       <section aria-labelledby="recently-watched-title" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="recently-watched-title" className="font-serif text-xl font-semibold">Last Watched Videos</h2>
-          {recent.length > 0 && <span className="text-xs text-slate-500">Most recent first</span>}
+          <h2 id="recently-watched-title" className="font-serif text-xl font-semibold text-blue-700 dark:text-blue-300">Last Watched Videos</h2>
+          {recent.length > 0 && <span className="text-sm font-semibold text-slate-700 dark:text-white">Most recent first</span>}
         </div>
         {recent.length ? (
           <div className="-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3">
