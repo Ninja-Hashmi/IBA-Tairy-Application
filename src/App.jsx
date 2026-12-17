@@ -4,9 +4,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
+import LessonsPage from './components/LessonsPage'
 import LessonView from './components/LessonView'
 import NotesPage from './components/NotesPage'
 import PastPapersPage from './components/PastPapersPage'
+import VideoCoursesPage from './components/VideoCoursesPage'
 import { useCourse } from './context/CourseContext'
 
 export default function App() {
@@ -48,6 +50,8 @@ export default function App() {
             >
               <Routes location={location}>
                 <Route path="/" element={<Dashboard />} />
+                <Route path="/lessons" element={<LessonsPage />} />
+                <Route path="/video-courses" element={<VideoCoursesPage />} />
                 <Route path="/lesson/:id" element={<LessonView />} />
                 <Route path="/notes" element={<NotesPage />} />
                 <Route path="/past-papers" element={<PastPapersPage />} />

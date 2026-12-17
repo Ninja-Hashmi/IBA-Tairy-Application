@@ -1,5 +1,5 @@
+import { BookOpen, GraduationCap, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Play } from 'lucide-react'
 import { CHAPTERS } from '../data/courseStructure'
 import { useCourse } from '../context/CourseContext'
 import ProgressBar from './ProgressBar'
@@ -7,17 +7,28 @@ import ProgressBar from './ProgressBar'
 export default function Dashboard() {
   const { lessons, state, progressOf } = useCourse()
   const total = progressOf()
-  const last = lessons.find((l) => l.id === state.last)
+  const last = lessons.find((lesson) => lesson.id === state.last)
   const recent = state.history.map((id) => lessons.find((lesson) => lesson.id === id)).filter(Boolean)
-  const next = last && !last.isCompleted ? last : lessons.find((l) => !l.isCompleted && !l.unavailable) ?? lessons[0]
+  const next = last && !last.isCompleted ? last : lessons.find((lesson) => !lesson.isCompleted && !lesson.unavailable) ?? lessons[0]
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <section className="rounded-3xl bg-indigo-700 p-8 text-white sm:p-12">
-        <h1 className="max-w-lg font-serif text-4xl font-semibold leading-tight sm:text-5xl">Digital Math Course Book</h1>
-        <p className="mt-3 max-w-md text-indigo-100">{lessons.length} video lessons in {CHAPTERS.length} chapters. Watch, take notes, and track your progress.</p>
-        <Link to={`/lesson/${next.id}`} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 font-medium text-indigo-700 focus-visible:outline-2 focus-visible:outline-white">
-          <Play size={16} />{state.last ? 'Continue learning' : 'Start learning'}
-        </Link>
+        <p className="mb-3 text-sm font-medium tracking-wide text-indigo-200">YOUR LEARNING LIBRARY</p>
+        <h1 className="max-w-2xl font-serif text-4xl font-semibold leading-tight sm:text-5xl">Hadians Uni Prep Library</h1>
+        <p className="mt-3 max-w-xl text-indigo-100">
+          Your home for video courses, study notes, and exam preparation. Explore {lessons.length} lessons across {CHAPTERS.length} course chapters.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          {next && (
+            <Link to={`/lesson/${next.id}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 font-medium text-indigo-700 focus-visible:outline-2 focus-visible:outline-white">
+              <Play size={16} />{state.last ? 'Continue learning' : 'Start learning'}
+            </Link>
+          )}
+          <Link to="/video-courses" className="inline-flex items-center gap-2 rounded-xl border border-indigo-300/60 px-5 py-2.5 font-medium text-white hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-white">
+            <GraduationCap size={17} />Explore video courses
+          </Link>
+        </div>
       </section>
 
       <section className="card">
@@ -68,22 +79,11 @@ export default function Dashboard() {
         ) : (
           <div className="card py-6 text-center">
             <p className="text-sm text-slate-500">Videos you open will appear here so you can pick up where you left off.</p>
+            <Link to="/lessons" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-indigo-600 dark:text-violet-400">
+              <BookOpen size={16} />Browse lessons
+            </Link>
           </div>
         )}
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        {CHAPTERS.map((ch) => {
-          const p = progressOf(ch.id)
-          const first = lessons.find((l) => l.chapter === ch.id)
-          return (
-            <Link key={ch.id} to={`/lesson/${first.id}`} className="card block focus-visible:outline-2 focus-visible:outline-indigo-500">
-              <h3 className="font-serif text-lg font-semibold">{ch.title}</h3>
-              <p className="mb-3 mt-1 text-sm text-slate-500">{p.done} of {p.total} lessons</p>
-              <ProgressBar pct={p.pct} />
-            </Link>
-          )
-        })}
       </section>
     </div>
   )
