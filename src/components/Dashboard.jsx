@@ -4,11 +4,29 @@ import { CHAPTERS } from '../data/courseStructure'
 import { useCourse } from '../context/CourseContext'
 import ProgressBar from './ProgressBar'
 
+function formatWatchedDate(timestamp) {
+  if (!Number.isFinite(timestamp)) return 'Watch date unavailable'
+  const watchedAt = new Date(timestamp)
+  const today = new Date()
+  const watchedDay = new Date(watchedAt.getFullYear(), watchedAt.getMonth(), watchedAt.getDate())
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const daysAgo = Math.floor((todayStart - watchedDay) / 86400000)
+  const relative = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : daysAgo > 1 ? `${daysAgo} days ago` : 'Just now'
+  const date = new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(watchedAt.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),
+  }).format(watchedAt)
+  return `Watched ${relative} · ${date}`
+}
+
 export default function Dashboard() {
   const { lessons, state, progressOf } = useCourse()
   const total = progressOf()
   const last = lessons.find((lesson) => lesson.id === state.last)
-  const recent = state.history.map((id) => lessons.find((lesson) => lesson.id === id)).filter(Boolean)
+  const recent = state.history
+    .map((entry) => ({ ...entry, lesson: lessons.find((lesson) => lesson.id === entry.id) }))
+    .filter((entry) => entry.lesson)
   const next = last && !last.isCompleted ? last : lessons.find((lesson) => !lesson.isCompleted && !lesson.unavailable) ?? lessons[0]
 
   return (
@@ -46,12 +64,12 @@ export default function Dashboard() {
         </div>
         {recent.length ? (
           <div className="-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3">
-            {recent.map((lesson) => {
+            {recent.map(({ id, watchedAt, progress, lesson }) => {
               const chapter = CHAPTERS.find((item) => item.id === lesson.chapter)
               return (
                 <Link
-                  key={lesson.id}
-                  to={`/lesson/${lesson.id}`}
+                  key={id}
+                  to={`/lesson/${id}`}
                   aria-label={`Resume ${lesson.title}`}
                   className="group w-56 shrink-0 snap-start rounded-xl focus-visible:outline-2 focus-visible:outline-indigo-500 sm:w-60"
                 >
@@ -69,9 +87,14 @@ export default function Dashboard() {
                     {lesson.duration !== '--:--' && (
                       <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{lesson.duration}</span>
                     )}
+                    <span className="absolute inset-x-0 bottom-0 h-1 bg-white/40">
+                      <span className="block h-full bg-red-600" style={{ width: `${progress}%` }} />
+                    </span>
                   </div>
                   <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 group-hover:text-indigo-600 dark:group-hover:text-violet-300">{lesson.title}</h3>
                   <p className="mt-1 truncate text-xs text-slate-500">{chapter?.short} · {lesson.section}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{formatWatchedDate(watchedAt)}</p>
+                  <p className="text-[11px] text-slate-500">{progress > 0 ? `Progress: ${progress}%` : 'Watch progress unavailable'}</p>
                 </Link>
               )
             })}

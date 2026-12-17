@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import YouTube from 'react-youtube'
 import { motion } from 'framer-motion'
@@ -59,11 +59,42 @@ function LessonNotes({ id, savedNote, dispatch }) {
 
 export default function LessonView() {
   const { id } = useParams()
-  const { lessons, dispatch, progressOf } = useCourse()
+  const { lessons, state, dispatch, progressOf } = useCourse()
   const i = lessons.findIndex((l) => l.id === id)
   const lesson = lessons[i]
+  const playerRef = useRef(null)
+  const lastProgressRef = useRef(0)
+  const savedProgress = state.history.find((entry) => entry.id === id)?.progress ?? 0
+
+  const savePlaybackProgress = useCallback((force = false) => {
+    const player = playerRef.current
+    if (!player) return
+    const duration = player.getDuration()
+    const currentTime = player.getCurrentTime()
+    if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(currentTime)) return
+
+    const progress = Math.min(100, Math.floor((currentTime / duration) * 100))
+    if (progress > lastProgressRef.current && (force || progress >= lastProgressRef.current + 5 || progress === 100)) {
+      lastProgressRef.current = progress
+      dispatch({ type: 'WATCH_PROGRESS', id, progress })
+    }
+  }, [dispatch, id])
 
   useEffect(() => { if (lesson) { dispatch({ type: 'LAST', id }); window.scrollTo(0, 0) } }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    playerRef.current = null
+    lastProgressRef.current = savedProgress
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!lesson || lesson.unavailable || !lesson.embeddable) return undefined
+    const interval = window.setInterval(() => savePlaybackProgress(), 5000)
+    return () => {
+      window.clearInterval(interval)
+      savePlaybackProgress()
+    }
+  }, [id, lesson?.unavailable, lesson?.embeddable, savePlaybackProgress])
 
   if (!lesson) return <p>Lesson not found. <Link className="underline" to="/">Back to dashboard</Link></p>
 
@@ -88,7 +119,13 @@ export default function LessonView() {
           </div>
         ) : (
           <YouTube videoId={id} className="absolute inset-0" iframeClassName="h-full w-full" opts={{ playerVars: { rel: 0 } }}
-            onEnd={() => dispatch({ type: 'TOGGLE', id, value: true })} />
+            onReady={(event) => { playerRef.current = event.target }}
+            onStateChange={(event) => { if (event.data === 0 || event.data === 2) savePlaybackProgress(true) }}
+            onEnd={() => {
+              lastProgressRef.current = 100
+              dispatch({ type: 'WATCH_PROGRESS', id, progress: 100 })
+              dispatch({ type: 'TOGGLE', id, value: true })
+            }} />
         )}
       </div>
 

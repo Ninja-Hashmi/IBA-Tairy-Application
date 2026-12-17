@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { GraduationCap, LoaderCircle, Menu, Moon, NotebookPen, RefreshCw, Sun } from 'lucide-react'
+import { LoaderCircle, Menu, Moon, NotebookPen, RefreshCw, Sun } from 'lucide-react'
+import monogram from '../assets/images/monogram.jpg'
 import { useCourse } from '../context/CourseContext'
 
 export default function Navbar({ onMenu }) {
@@ -12,9 +13,7 @@ export default function Navbar({ onMenu }) {
       <div className="flex min-w-0 items-center gap-2">
         <button aria-label="Open chapter menu" onClick={onMenu} className="icon-btn lg:hidden"><Menu size={20} /></button>
         <Link to="/" aria-label="Hadians Uni Prep Library home" className="flex items-center gap-2 whitespace-nowrap">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm dark:bg-violet-600">
-            <GraduationCap size={21} />
-          </span>
+          <img src={monogram} alt="Al Hadi Hostel Karachi monogram" className="size-10 shrink-0 rounded-lg bg-white object-contain shadow-sm" />
           <span className="hidden max-w-48 text-sm font-semibold leading-tight sm:inline md:max-w-none md:font-serif md:text-base">Hadians Uni Prep Library</span>
         </Link>
       </div>

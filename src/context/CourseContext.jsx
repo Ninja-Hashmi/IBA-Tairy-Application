@@ -10,11 +10,22 @@ const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k))
 const videoIds = COURSE.map((video) => video.id)
 const readWatchHistory = () => {
   const saved = read('mcb:last', null)
-  if (typeof saved === 'string') return { last: saved, history: [saved] }
-
-  const history = Array.isArray(saved?.history) ? saved.history.filter((id) => typeof id === 'string') : []
-  const last = typeof saved?.last === 'string' ? saved.last : history[0] ?? null
-  return { last, history: last ? [last, ...history.filter((id) => id !== last)] : history }
+  const savedHistory = typeof saved === 'string' ? [saved] : Array.isArray(saved?.history) ? saved.history : []
+  const history = savedHistory.flatMap((entry) => {
+    if (typeof entry === 'string') return [{ id: entry, watchedAt: null, progress: 0 }]
+    if (!entry || typeof entry.id !== 'string') return []
+    return [{
+      id: entry.id,
+      watchedAt: Number.isFinite(entry.watchedAt) ? entry.watchedAt : null,
+      progress: Number.isFinite(entry.progress) ? Math.min(100, Math.max(0, entry.progress)) : 0,
+    }]
+  })
+  const last = typeof saved === 'string' ? saved : typeof saved?.last === 'string' ? saved.last : history[0]?.id ?? null
+  const lastRecord = history.find((entry) => entry.id === last)
+  const orderedHistory = last
+    ? [{ id: last, watchedAt: lastRecord?.watchedAt ?? null, progress: lastRecord?.progress ?? 0 }, ...history.filter((entry) => entry.id !== last)]
+    : history
+  return { last, history: orderedHistory }
 }
 
 const init = () => {
@@ -40,7 +51,25 @@ function reducer(s, a) {
       return { ...s, notes }
     }
     case 'THEME': return { ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }
-    case 'LAST': return { ...s, last: a.id, history: [a.id, ...s.history.filter((id) => id !== a.id)] }
+    case 'LAST': {
+      const previous = s.history.find((entry) => entry.id === a.id)
+      return {
+        ...s,
+        last: a.id,
+        history: [{ id: a.id, watchedAt: Date.now(), progress: previous?.progress ?? 0 }, ...s.history.filter((entry) => entry.id !== a.id)],
+      }
+    }
+    case 'WATCH_PROGRESS': {
+      const previous = s.history.find((entry) => entry.id === a.id)
+      const progress = Math.max(previous?.progress ?? 0, Math.min(100, Math.max(0, a.progress)))
+      return {
+        ...s,
+        history: [
+          { id: a.id, watchedAt: previous?.watchedAt ?? Date.now(), progress },
+          ...s.history.filter((entry) => entry.id !== a.id),
+        ],
+      }
+    }
     default: return s
   }
 }
